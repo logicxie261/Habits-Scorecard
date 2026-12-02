@@ -1,0 +1,6 @@
+{
+  "name": "Habit Scorecard",
+  "description": "Aplikasi pelacak kebiasaan harian bergaya Samsung One UI dengan penilaian positif, netral, dan negatif serta notifikasi pengingat terjadwal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

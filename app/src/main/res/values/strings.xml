@@ -1,0 +1,119 @@
+<resources>
+    <string name="app_name">Habit Scorecard</string>
+
+    <!-- Header & Navigation -->
+    <string name="header_title">Habit Scorecard</string>
+    <string name="score_today_prefix">Skor Hari Ini: </string>
+    <string name="sticky_score_format">Skor: %1$s</string>
+    <string name="completed_summary_format">%1$d dari %2$d dilakukan</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_notifications_center">Pusat Notifikasi Pengingat</string>
+    <string name="cd_habit_guide">Panduan Habit Scorecard</string>
+    <string name="cd_reset_today">Reset Centang Hari Ini</string>
+    <string name="cd_toggle_theme">Ubah Mode Gelap atau Terang</string>
+    <string name="cd_dismiss_banner">Tutup notifikasi</string>
+    <string name="cd_mark_complete">Tandai selesai</string>
+    <string name="cd_toggle_reminder">Aktifkan atau matikan pengingat</string>
+    <string name="cd_cycle_score">Ubah penilaian kebiasaan</string>
+    <string name="cd_delete_habit">Hapus kebiasaan</string>
+    <string name="cd_save_habit">Simpan Kebiasaan</string>
+    <string name="cd_close_dialog">Tutup</string>
+
+    <!-- Category Filters -->
+    <string name="filter_all">Semua</string>
+    <string name="filter_positive">Positif</string>
+    <string name="filter_neutral">Netral</string>
+    <string name="filter_negative">Negatif</string>
+    <string name="filter_completed">Selesai Hari Ini</string>
+    <string name="filter_completed_subtitle">Kebiasaan yang sudah dicentang</string>
+
+    <!-- Section Titles -->
+    <string name="section_all_habits">Urutan Kebiasaan Harian</string>
+    <string name="section_positive_habits">Kebiasaan Positif (+)</string>
+    <string name="section_neutral_habits">Kebiasaan Netral (=)</string>
+    <string name="section_negative_habits">Kebiasaan Negatif (−)</string>
+    <string name="section_completed_habits">Selesai Dilakukan Hari Ini</string>
+    <string name="score_legend_hint">Ketuk lencana skor untuk ubah</string>
+
+    <!-- Habit Types -->
+    <string name="type_positive_label">Positif (+1)</string>
+    <string name="type_neutral_label">Netral (0)</string>
+    <string name="type_negative_label">Negatif (-1)</string>
+
+    <!-- Empty State -->
+    <string name="empty_state_title">Tidak ada kebiasaan di kategori ini</string>
+    <string name="empty_state_subtitle">Tambahkan kebiasaan baru melalui kolom di bawah atau pilih filter \"Semua\".</string>
+
+    <!-- Quick Add Bar -->
+    <string name="quick_add_placeholder">Tambah kebiasaan (misal: Minum air putih)&#8230;</string>
+    <string name="quick_add_score_label">Nilai:</string>
+
+    <!-- Reminder Heads-Up Banner & Notifications -->
+    <string name="reminder_banner_tag">Pengingat Kebiasaan • %1$s</string>
+    <string name="reminder_category_format">Kategori: %1$s</string>
+    <string name="action_snooze_5m">Tunda 5 Menit</string>
+    <string name="action_complete">Selesai</string>
+    <string name="notification_channel_name">Pengingat Kebiasaan</string>
+    <string name="notification_channel_desc">Notifikasi terjadwal untuk rutinitas Habit Scorecard harian</string>
+    <string name="notification_title_format">Pengingat Kebiasaan (%1$s)</string>
+
+    <!-- Modals & Sheets -->
+    <string name="reset_modal_title">Reset Checklist Hari Ini?</string>
+    <string name="reset_modal_desc">Semua tanda centang akan dihapus dan skor hari ini kembali ke 0. Daftar kebiasaanmu tetap tersimpan.</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="btn_reset_now">Reset Sekarang</string>
+
+    <string name="info_modal_title">Tentang Habit Scorecard</string>
+    <string name="info_modal_intro">Metode dari buku Atomic Habits oleh James Clear untuk membangun kesadaran atas kebiasaan harianmu tanpa menghakimi diri sendiri:</string>
+    <string name="info_positive_title">Kebiasaan Positif (+1)</string>
+    <string name="info_positive_desc">Mendukung tujuan jangka panjangmu.</string>
+    <string name="info_neutral_title">Kebiasaan Netral (0)</string>
+    <string name="info_neutral_desc">Rutinitas biasa sehari-hari.</string>
+    <string name="info_negative_title">Kebiasaan Negatif (-1)</string>
+    <string name="info_negative_desc">Menghambat produktivitas atau kesehatanmu.</string>
+    <string name="btn_understand">Mengerti</string>
+
+    <string name="notif_modal_title">Pengingat &amp; Notifikasi</string>
+    <string name="notif_system_title">Izin Notifikasi Android</string>
+    <string name="notif_status_granted">Aktif • Notifikasi sistem siap muncul tepat waktu.</string>
+    <string name="notif_status_denied">Belum diizinkan • Izinkan agar pengingat tampil di layar kunci &amp; bilah status.</string>
+    <string name="btn_allow">Izinkan</string>
+    <string name="btn_allowed">Diizinkan</string>
+    <string name="btn_open_settings">Pengaturan</string>
+    <string name="notif_sound_title">Nada Dering Pengingat</string>
+    <string name="notif_sound_desc">Bunyikan chime lembut saat jadwal tiba</string>
+    <string name="btn_test_notif">Uji Notifikasi</string>
+    <string name="btn_done">Selesai</string>
+
+    <string name="edit_modal_title">Atur Jadwal &amp; Pengingat</string>
+    <string name="edit_field_title">Nama Kebiasaan</string>
+    <string name="edit_field_time">Waktu Pengingat</string>
+    <string name="edit_field_alarm">Alarm Pengingat</string>
+    <string name="alarm_active">Aktif</string>
+    <string name="alarm_off">Mati</string>
+    <string name="btn_save_changes">Simpan Perubahan</string>
+    <string name="time_picker_title">Pilih Waktu Pengingat</string>
+    <string name="btn_ok">Pilih</string>
+
+    <!-- Toasts -->
+    <string name="toast_dark_mode">Mode Gelap aktif</string>
+    <string name="toast_light_mode">Mode Terang aktif</string>
+    <string name="toast_saved_with_reminder">Kebiasaan &amp; pengingat %1$s disimpan</string>
+    <string name="toast_saved_habit">Kebiasaan ditambahkan</string>
+    <string name="toast_reminder_new_on">Pengingat diaktifkan untuk kebiasaan baru</string>
+    <string name="toast_reminder_new_off">Pengingat dimatikan</string>
+    <string name="toast_reminder_item_on">Pengingat pukul %1$s aktif</string>
+    <string name="toast_reminder_item_off">Pengingat dimatikan</string>
+    <string name="toast_schedule_updated">Jadwal kebiasaan diperbarui</string>
+    <string name="toast_habit_deleted">Kebiasaan dihapus</string>
+    <string name="toast_habit_completed">Kebiasaan ditandai selesai!</string>
+    <string name="toast_snoozed_to">Ditunda 5 menit ke pukul %1$s</string>
+    <string name="toast_reset_done">Checklist hari ini telah di-reset</string>
+    <string name="toast_notif_granted">Notifikasi Android diaktifkan!</string>
+    <string name="toast_notif_denied">Izin notifikasi belum diberikan</string>
+    <string name="toast_sound_on">Nada dering pengingat aktif</string>
+    <string name="toast_sound_off">Nada dering pengingat dimatikan</string>
+    <string name="toast_score_changed">Penilaian diubah ke %1$s</string>
+    <string name="toast_test_banner_needs_perm">Banner uji tampil (izinkan notifikasi sistem untuk bilah status)</string>
+</resources>

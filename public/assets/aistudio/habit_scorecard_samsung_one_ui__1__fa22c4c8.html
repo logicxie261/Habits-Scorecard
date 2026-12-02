@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Habit Scorecard — Samsung One UI Style</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Inter (untuk kesan bersih khas One UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Phosphor Icons untuk ikon minimalis & membulat khas Samsung -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            oneui: {
+              lightBg: '#F6F6F8',
+              lightCard: '#FFFFFF',
+              lightSurface: '#EFEFF4',
+              darkBg: '#000000',
+              darkCard: '#1C1C1E',
+              darkSurface: '#2C2C2E',
+              blue: '#0381FE',
+              green: '#22C55E',
+              red: '#EF4444',
+              neutral: '#64748B'
+            }
+          },
+          borderRadius: {
+            'oneui': '26px',
+            'oneui-sm': '18px',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbar & transisi halus khas One UI */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      transition: background-color 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.3s ease;
+      overflow-x: hidden;
+    }
+
+    /* Animasi centang custom */
+    @keyframes popCheck {
+      0% { transform: scale(0.75); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+
+    .animate-check {
+      animation: popCheck 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Animasi masuk item baru */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .item-enter {
+      animation: slideUpFade 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    /* Hide scrollbar untuk horizontal scroll kategori di layar sangat kecil */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Animasi Banner Notifikasi Samsung One UI */
+    @keyframes bannerDrop {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -120%) scale(0.95);
+      }
+      100% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+      }
+    }
+
+    .reminder-banner-active {
+      animation: bannerDrop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-oneui-lightBg text-slate-900 dark:bg-oneui-darkBg dark:text-slate-100 min-h-screen pb-32 selection:bg-oneui-blue selection:text-white">
+
+  <!-- Samsung One UI Heads-Up Reminder Banner (Muncul saat jadwal tiba / uji notifikasi) -->
+  <div id="samsungReminderBanner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md hidden">
+    <div class="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-2xl rounded-[26px] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.16)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.75)] border border-slate-200/80 dark:border-zinc-800">
+      <div class="flex items-start gap-3">
+        <!-- App Icon Badge -->
+        <div class="w-10 h-10 rounded-2xl bg-oneui-blue text-white flex items-center justify-center shrink-0 shadow-sm shadow-oneui-blue/30">
+          <i class="ph-fill ph-bell-ringing text-xl"></i>
+        </div>
+        
+        <!-- Content -->
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-oneui-blue">
+              Pengingat Kebiasaan • <span id="bannerTimeText">07:00</span>
+            </span>
+            <button onclick="dismissReminderBanner()" aria-label="Tutup notifikasi" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5">
+              <i class="ph-bold ph-x text-sm"></i>
+            </button>
+          </div>
+          <h4 id="bannerHabitTitle" class="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
+            Minum segelas air putih
+          </h4>
+          <p id="bannerHabitTypeLabel" class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+            Kebiasaan Positif (+1)
+          </p>
+        </div>
+      </div>
+
+      <!-- Samsung Notification Action Buttons -->
+      <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100 dark:border-zinc-800">
+        <button onclick="snoozeActiveReminder()" class="py-2 px-3 rounded-full text-xs font-semibold bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center justify-center gap-1.5">
+          <i class="ph-bold ph-clock-clockwise text-sm"></i> Tunda 5 Menit
+        </button>
+        <button onclick="completeActiveReminder()" class="py-2 px-3 rounded-full text-xs font-semibold bg-oneui-blue hover:bg-blue-600 text-white transition-colors flex items-center justify-center gap-1.5">
+          <i class="ph-bold ph-check text-sm"></i> Selesai
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Compact Top Bar (Muncul saat di-scroll ke bawah) -->
+  <header id="stickyHeader" class="fixed top-0 left-0 right-0 z-30 transition-all duration-300 pointer-events-none opacity-0 -translate-y-2 bg-oneui-lightBg/85 dark:bg-oneui-darkBg/85 backdrop-blur-xl border-b border-slate-200/60 dark:border-zinc-800/80">
+    <div class="max-w-xl mx-auto px-5 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span class="font-bold text-lg tracking-tight">Habit Scorecard</span>
+        <span id="stickyScoreBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-oneui-blue/10 text-oneui-blue">
+          Skor: 0
+        </span>
+      </div>
+      <div class="flex items-center gap-1.5 pointer-events-auto">
+        <button onclick="openNotificationModal()" title="Pengaturan Notifikasi" class="relative p-2 rounded-full hover:bg-slate-200/70 dark:hover:bg-zinc-800 transition-colors text-slate-600 dark:text-slate-300">
+          <i class="ph ph-bell text-xl"></i>
+          <span id="stickyNotifDot" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500"></span>
+        </button>
+        <button onclick="openResetModal()" title="Reset Hari Ini" class="p-2 rounded-full hover:bg-slate-200/70 dark:hover:bg-zinc-800 transition-colors text-slate-600 dark:text-slate-300">
+          <i class="ph ph-arrows-clockwise text-xl"></i>
+        </button>
+        <button onclick="toggleDarkMode()" title="Ubah Tema" class="p-2 rounded-full hover:bg-slate-200/70 dark:hover:bg-zinc-800 transition-colors text-slate-600 dark:text-slate-300">
+          <i class="ph ph-moon text-xl dark:hidden"></i>
+          <i class="ph ph-sun text-xl hidden dark:inline text-amber-400"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container (Ergonomis max-w-xl) -->
+  <main class="max-w-xl mx-auto px-4 sm:px-5 pt-4">
+    
+    <!-- Top Utility Bar -->
+    <div class="flex items-center justify-between mb-2">
+      <span id="currentDateText" class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 pl-1">
+        Hari Ini
+      </span>
+      <div class="flex items-center gap-1">
+        <button onclick="openNotificationModal()" class="relative p-2.5 rounded-full hover:bg-white dark:hover:bg-oneui-darkCard transition-colors text-slate-600 dark:text-slate-300" aria-label="Pusat Notifikasi Pengingat">
+          <i class="ph ph-bell text-xl"></i>
+          <span id="topNotifDot" class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-amber-500"></span>
+        </button>
+        <button onclick="openInfoModal()" class="p-2.5 rounded-full hover:bg-white dark:hover:bg-oneui-darkCard transition-colors text-slate-600 dark:text-slate-300" aria-label="Panduan Habit Scorecard">
+          <i class="ph ph-info text-xl"></i>
+        </button>
+        <button onclick="openResetModal()" class="p-2.5 rounded-full hover:bg-white dark:hover:bg-oneui-darkCard transition-colors text-slate-600 dark:text-slate-300" aria-label="Reset Centang Hari Ini">
+          <i class="ph ph-arrows-clockwise text-xl"></i>
+        </button>
+        <button onclick="toggleDarkMode()" class="p-2.5 rounded-full hover:bg-white dark:hover:bg-oneui-darkCard transition-colors text-slate-600 dark:text-slate-300" aria-label="Mode Gelap / Terang">
+          <i class="ph ph-moon text-xl dark:hidden"></i>
+          <i class="ph ph-sun text-xl hidden dark:inline text-amber-400"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- One UI Collapsible Extended Header Area -->
+    <section id="heroHeader" class="pt-6 pb-8 px-2 text-center transition-all duration-300 origin-top">
+      <h1 class="text-3xl sm:text-[34px] font-bold tracking-tight text-slate-900 dark:text-white mb-2">
+        Habit Scorecard
+      </h1>
+      <p id="heroSubtitle" class="text-sm sm:text-[15px] text-slate-500 dark:text-zinc-400 font-medium">
+        Skor Hari Ini: <span id="heroScoreValue" class="font-bold text-oneui-blue">+2</span> • <span id="heroCompletedText">2 dari 5 kebiasaan</span>
+      </p>
+    </section>
+
+    <!-- Category Summary Grid (Seperti Kartu Kategori Samsung Reminder) -->
+    <section class="bg-oneui-lightCard dark:bg-oneui-darkCard rounded-oneui p-3.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:shadow-none mb-5">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        
+        <!-- Filter: Semua -->
+        <button onclick="setFilter('all')" id="cat-all" class="category-card flex items-center justify-between p-3 rounded-oneui-sm transition-all text-left bg-oneui-blue/10 ring-2 ring-oneui-blue">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-oneui-blue text-white flex items-center justify-center shrink-0">
+              <i class="ph-bold ph-list-checks text-base"></i>
+            </div>
+            <span class="text-sm font-semibold">Semua</span>
+          </div>
+          <span id="count-all" class="text-base font-bold">0</span>
+        </button>
+
+        <!-- Filter: Positif (+) -->
+        <button onclick="setFilter('positive')" id="cat-positive" class="category-card flex items-center justify-between p-3 rounded-oneui-sm transition-all text-left bg-oneui-lightBg/80 dark:bg-oneui-darkSurface/60 hover:bg-slate-200/60 dark:hover:bg-zinc-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 font-bold text-lg">
+              +
+            </div>
+            <span class="text-sm font-semibold">Positif</span>
+          </div>
+          <span id="count-positive" class="text-base font-bold text-emerald-600 dark:text-emerald-400">0</span>
+        </button>
+
+        <!-- Filter: Netral (=) -->
+        <button onclick="setFilter('neutral')" id="cat-neutral" class="category-card flex items-center justify-between p-3 rounded-oneui-sm transition-all text-left bg-oneui-lightBg/80 dark:bg-oneui-darkSurface/60 hover:bg-slate-200/60 dark:hover:bg-zinc-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-slate-500/15 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 font-bold text-lg">
+              =
+            </div>
+            <span class="text-sm font-semibold">Netral</span>
+          </div>
+          <span id="count-neutral" class="text-base font-bold text-slate-600 dark:text-slate-300">0</span>
+        </button>
+
+        <!-- Filter: Negatif (-) -->
+        <button onclick="setFilter('negative')" id="cat-negative" class="category-card flex items-center justify-between p-3 rounded-oneui-sm transition-all text-left bg-oneui-lightBg/80 dark:bg-oneui-darkSurface/60 hover:bg-slate-200/60 dark:hover:bg-zinc-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 font-bold text-lg">
+              −
+            </div>
+            <span class="text-sm font-semibold">Negatif</span>
+          </div>
+          <span id="count-negative" class="text-base font-bold text-rose-600 dark:text-rose-400">0</span>
+        </button>
+
+        <!-- Filter: Selesai (Checked) -->
+        <button onclick="setFilter('completed')" id="cat-completed" class="category-card col-span-2 sm:col-span-2 flex items-center justify-between p-3 rounded-oneui-sm transition-all text-left bg-oneui-lightBg/80 dark:bg-oneui-darkSurface/60 hover:bg-slate-200/60 dark:hover:bg-zinc-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <i class="ph-bold ph-check-circle text-base"></i>
+            </div>
+            <div>
+              <span class="text-sm font-semibold block leading-tight">Selesai Hari Ini</span>
+              <span class="text-[11px] text-slate-400 dark:text-zinc-400">Kebiasaan yang sudah dicentang</span>
+            </div>
+          </div>
+          <span id="count-completed" class="text-base font-bold text-amber-600 dark:text-amber-400">0</span>
+        </button>
+
+      </div>
+    </section>
+
+    <!-- Section Header List -->
+    <div class="flex items-center justify-between px-3 mb-2.5">
+      <h2 id="listSectionTitle" class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+        Urutan Kebiasaan Harian
+      </h2>
+      <span id="scoreLegendText" class="text-xs text-slate-400 dark:text-zinc-500">
+        Ketuk lencana skor untuk ubah
+      </span>
+    </div>
+
+    <!-- Habit List Container (One UI Grouped Card) -->
+    <section id="habitListWrapper" class="bg-oneui-lightCard dark:bg-oneui-darkCard rounded-oneui shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:shadow-none overflow-hidden divide-y divide-slate-100 dark:divide-zinc-800/90">
+      <!-- Daftar kebiasaan dirender via JavaScript -->
+    </section>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden bg-oneui-lightCard dark:bg-oneui-darkCard rounded-oneui p-10 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:shadow-none">
+      <div class="w-14 h-14 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 flex items-center justify-center mx-auto mb-3">
+        <i class="ph ph-sparkle text-2xl"></i>
+      </div>
+      <h3 class="font-semibold text-base mb-1">Tidak ada kebiasaan di kategori ini</h3>
+      <p class="text-sm text-slate-400 dark:text-zinc-500">Tambahkan kebiasaan baru melalui kolom di bawah atau pilih filter "Semua".</p>
+    </div>
+
+  </main>
+
+  <!-- Bottom Quick-Add Bar (Khas Samsung Reminder Quick-Add di bagian bawah untuk jangkauan jempol) -->
+  <div class="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-oneui-lightBg via-oneui-lightBg to-transparent dark:from-oneui-darkBg dark:via-oneui-darkBg pt-6 pb-4 px-4">
+    <div class="max-w-xl mx-auto">
+      <form id="quickAddForm" onsubmit="handleAddHabit(event)" class="bg-oneui-lightCard dark:bg-oneui-darkCard rounded-[28px] p-2 pl-4 shadow-[0_8px_30px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)] border border-slate-200/70 dark:border-zinc-800 transition-all">
+        
+        <!-- Baris Atas Input: Waktu & Nama Kebiasaan -->
+        <div class="flex items-center gap-2">
+          <input 
+            type="time" 
+            id="habitTimeInput" 
+            value="07:00"
+            aria-label="Waktu kebiasaan"
+            class="bg-oneui-lightBg dark:bg-oneui-darkSurface text-xs font-semibold text-slate-700 dark:text-slate-200 px-2.5 py-2 rounded-xl border-none focus:ring-2 focus:ring-oneui-blue outline-none shrink-0 cursor-pointer"
+          />
+          <input 
+            type="text" 
+            id="habitTitleInput" 
+            placeholder="Tambah kebiasaan (misal: Minum air putih)..." 
+            required
+            autocomplete="off"
+            class="w-full bg-transparent text-sm sm:text-[15px] font-medium placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none py-2"
+          />
+          <button 
+            type="button"
+            id="newReminderToggleBtn"
+            onclick="toggleNewReminderState()"
+            title="Aktifkan / Nonaktifkan Pengingat"
+            aria-label="Aktifkan Pengingat"
+            class="w-9 h-9 rounded-full bg-oneui-blue/15 text-oneui-blue flex items-center justify-center shrink-0 transition-colors"
+          >
+            <i id="newReminderIcon" class="ph-fill ph-bell-ringing text-base"></i>
+          </button>
+          <button 
+            type="submit" 
+            aria-label="Simpan Kebiasaan"
+            class="w-10 h-10 rounded-full bg-oneui-blue hover:bg-blue-600 active:scale-95 text-white flex items-center justify-center shrink-0 transition-all shadow-md shadow-oneui-blue/25"
+          >
+            <i class="ph-bold ph-arrow-up text-lg"></i>
+          </button>
+        </div>
+
+        <!-- Baris Bawah Input: Pemilih Jenis Skor (+, =, -) -->
+        <div class="flex items-center gap-1.5 mt-2 pt-2 border-t border-slate-100 dark:border-zinc-800/80 text-xs">
+          <span class="text-slate-400 dark:text-zinc-500 font-medium mr-1">Nilai Kebiasaan:</span>
+          
+          <button type="button" onclick="selectNewScore('positive')" id="newScore-positive" class="score-selector-btn flex items-center gap-1 px-3 py-1 rounded-full font-semibold transition-all bg-emerald-500 text-white">
+            <span>+</span> Positif
+          </button>
+          
+          <button type="button" onclick="selectNewScore('neutral')" id="newScore-neutral" class="score-selector-btn flex items-center gap-1 px-3 py-1 rounded-full font-semibold transition-all bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-300">
+            <span>=</span> Netral
+          </button>
+          
+          <button type="button" onclick="selectNewScore('negative')" id="newScore-negative" class="score-selector-btn flex items-center gap-1 px-3 py-1 rounded-full font-semibold transition-all bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-300">
+            <span>−</span> Negatif
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- One UI Bottom Sheet Modal: Konfirmasi Reset Harian -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/40 backdrop-blur-xs p-4 transition-opacity">
+    <div class="bg-oneui-lightCard dark:bg-oneui-darkCard w-full max-w-md rounded-[28px] p-6 shadow-2xl transform transition-all">
+      <h3 class="text-lg font-bold mb-2">Reset Checklist Hari Ini?</h3>
+      <p class="text-sm text-slate-500 dark:text-zinc-400 mb-6 leading-relaxed">
+        Semua tanda centang akan dihapus dan skor hari ini kembali ke 0. Daftar kebiasaanmu tetap tersimpan.
+      </p>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="closeModal('resetModal')" class="py-3 px-4 rounded-full font-semibold text-sm bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors">
+          Batal
+        </button>
+        <button onclick="confirmResetToday()" class="py-3 px-4 rounded-full font-semibold text-sm bg-oneui-blue text-white hover:bg-blue-600 transition-colors">
+          Reset Sekarang
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- One UI Bottom Sheet Modal: Info Konsep Atomic Habits -->
+  <div id="infoModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/40 backdrop-blur-xs p-4 transition-opacity">
+    <div class="bg-oneui-lightCard dark:bg-oneui-darkCard w-full max-w-md rounded-[28px] p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold">Tentang Habit Scorecard</h3>
+        <button onclick="closeModal('infoModal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500">
+          <i class="ph-bold ph-x"></i>
+        </button>
+      </div>
+      <p class="text-sm text-slate-600 dark:text-zinc-300 mb-4 leading-relaxed">
+        Metode dari buku <strong>Atomic Habits</strong> oleh James Clear untuk membangun kesadaran atas kebiasaan harianmu tanpa menghakimi diri sendiri:
+      </p>
+      <div class="space-y-2.5 text-sm mb-6">
+        <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-emerald-500/10">
+          <span class="w-7 h-7 rounded-full bg-emerald-500 text-white font-bold flex items-center justify-center shrink-0">+</span>
+          <div>
+            <span class="font-bold text-emerald-700 dark:text-emerald-400">Kebiasaan Positif (+1)</span>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">Mendukung tujuan jangka panjangmu.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-500/10">
+          <span class="w-7 h-7 rounded-full bg-slate-500 text-white font-bold flex items-center justify-center shrink-0">=</span>
+          <div>
+            <span class="font-bold text-slate-700 dark:text-slate-300">Kebiasaan Netral (0)</span>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">Rutinitas biasa sehari-hari.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-rose-500/10">
+          <span class="w-7 h-7 rounded-full bg-rose-500 text-white font-bold flex items-center justify-center shrink-0">−</span>
+          <div>
+            <span class="font-bold text-rose-700 dark:text-rose-400">Kebiasaan Negatif (-1)</span>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">Menghambat produktivitas atau kesehatanmu.</p>
+          </div>
+        </div>
+      </div>
+      <button onclick="closeModal('infoModal')" class="w-full py-3 rounded-full font-semibold text-sm bg-oneui-blue text-white hover:bg-blue-600 transition-colors">
+        Mengerti
+      </button>
+    </div>
+  </div>
+
+  <!-- One UI Bottom Sheet Modal: Pusat Kontrol Notifikasi Pengingat -->
+  <div id="notificationModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/40 backdrop-blur-xs p-4 transition-opacity">
+    <div class="bg-oneui-lightCard dark:bg-oneui-darkCard w-full max-w-md rounded-[28px] p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-full bg-oneui-blue/15 text-oneui-blue flex items-center justify-center">
+            <i class="ph-fill ph-bell-ringing text-lg"></i>
+          </div>
+          <h3 class="text-lg font-bold">Pengingat & Notifikasi</h3>
+        </div>
+        <button onclick="closeModal('notificationModal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500">
+          <i class="ph-bold ph-x"></i>
+        </button>
+      </div>
+
+      <!-- Status Izin Browser -->
+      <div class="p-4 rounded-2xl bg-oneui-lightBg dark:bg-oneui-darkSurface mb-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold">Notifikasi Sistem Browser</p>
+            <p id="notifPermissionStatusText" class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              Memeriksa status izin...
+            </p>
+          </div>
+          <button id="requestPermBtn" onclick="requestBrowserNotificationPermission()" class="px-3.5 py-2 rounded-full text-xs font-semibold bg-oneui-blue text-white hover:bg-blue-600 transition-colors shrink-0">
+            Izinkan
+          </button>
+        </div>
+      </div>
+
+      <!-- Toggle Suara Chime -->
+      <div class="flex items-center justify-between p-4 rounded-2xl bg-oneui-lightBg dark:bg-oneui-darkSurface mb-5">
+        <div>
+          <p class="text-sm font-bold">Nada Dering Pengingat</p>
+          <p class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">Bunyikan chime lembut saat jadwal tiba</p>
+        </div>
+        <button id="soundToggleBtn" onclick="toggleReminderSound()" class="w-12 h-7 rounded-full bg-oneui-blue p-1 transition-colors flex items-center justify-end">
+          <span class="w-5 h-5 rounded-full bg-white shadow-xs block"></span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="triggerTestReminder()" class="py-3 px-4 rounded-full font-semibold text-xs sm:text-sm bg-oneui-blue/12 text-oneui-blue hover:bg-oneui-blue/20 transition-colors flex items-center justify-center gap-1.5">
+          <i class="ph-bold ph-bell-ringing"></i> Uji Notifikasi
+        </button>
+        <button onclick="closeModal('notificationModal')" class="py-3 px-4 rounded-full font-semibold text-xs sm:text-sm bg-oneui-blue text-white hover:bg-blue-600 transition-colors">
+          Selesai
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- One UI Bottom Sheet Modal: Edit Waktu & Pengingat Kebiasaan -->
+  <div id="editHabitModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/40 backdrop-blur-xs p-4 transition-opacity">
+    <div class="bg-oneui-lightCard dark:bg-oneui-darkCard w-full max-w-md rounded-[28px] p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Atur Jadwal & Pengingat</h3>
+        <button onclick="closeModal('editHabitModal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500">
+          <i class="ph-bold ph-x"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveHabitEdit(event)" class="space-y-4">
+        <input type="hidden" id="editHabitId" />
+        
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1.5">Nama Kebiasaan</label>
+          <input type="text" id="editHabitTitle" required class="w-full px-4 py-3 rounded-2xl bg-oneui-lightBg dark:bg-oneui-darkSurface text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-oneui-blue" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1.5">Waktu Pengingat</label>
+            <input type="time" id="editHabitTime" required class="w-full px-4 py-3 rounded-2xl bg-oneui-lightBg dark:bg-oneui-darkSurface text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-oneui-blue" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1.5">Alarm Pengingat</label>
+            <button type="button" id="editHabitReminderToggle" onclick="toggleEditModalReminder()" class="w-full px-4 py-3 rounded-2xl text-sm font-semibold flex items-center justify-between bg-oneui-blue/15 text-oneui-blue transition-colors">
+              <span id="editHabitReminderLabel">Aktif</span>
+              <i id="editHabitReminderIcon" class="ph-fill ph-bell-ringing text-lg"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button type="button" onclick="closeModal('editHabitModal')" class="py-3 px-4 rounded-full font-semibold text-sm bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors">
+            Batal
+          </button>
+          <button type="submit" class="py-3 px-4 rounded-full font-semibold text-sm bg-oneui-blue text-white hover:bg-blue-600 transition-colors">
+            Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification (Khas Samsung Pill Toast) -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toastMessage" class="bg-zinc-900/90 dark:bg-zinc-100/95 text-white dark:text-zinc-900 text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg backdrop-blur-md">
+      Tersimpan
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // STATE & DATA DEFAULT
+    // ==========================================
+    const STORAGE_KEY = 'oneui_habit_scorecard_v1';
+    const THEME_KEY = 'oneui_habit_theme';
+    const SOUND_KEY = 'oneui_habit_sound';
+
+    const DEFAULT_HABITS = [
+      { id: 'h1', time: '06:00', title: 'Bangun tidur & minum segelas air putih', type: 'positive', completed: true, reminder: true },
+      { id: 'h2', time: '06:15', title: 'Cek notifikasi media sosial di kasur', type: 'negative', completed: true, reminder: false },
+      { id: 'h3', time: '06:45', title: 'Mandi pagi & berpakaian rapi', type: 'neutral', completed: true, reminder: true },
+      { id: 'h4', time: '07:15', title: 'Sarapan bergizi tanpa sambil main HP', type: 'positive', completed: false, reminder: true },
+      { id: 'h5', time: '13:00', title: 'Jalan kaki santai 10 menit setelah makan siang', type: 'positive', completed: false, reminder: true },
+      { id: 'h6', time: '22:30', title: 'Begadang menonton video pendek', type: 'negative', completed: false, reminder: true }
+    ];
+
+    let habits = [];
+    let currentFilter = 'all';
+    let selectedNewType = 'positive';
+    let newHabitReminderEnabled = true;
+    let reminderSoundEnabled = true;
+    let editModalReminderState = true;
+
+    // State pelacakan scheduler notifikasi
+    let triggeredKeysToday = new Set();
+    let activeBannerHabitId = null;
+    let bannerAutoHideTimeout = null;
+
+    // ==========================================
+    // INISIALISASI APLIKASI
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      initSoundSetting();
+      initDateDisplay();
+      loadHabits();
+      renderApp();
+      setupScrollHeader();
+      updateNotificationStatusUI();
+      startReminderScheduler();
+    });
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function initSoundSetting() {
+      const savedSound = localStorage.getItem(SOUND_KEY);
+      reminderSoundEnabled = savedSound !== 'false';
+      updateSoundToggleUI();
+    }
+    }
+
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      showToast(isDark ? 'Mode Gelap aktif' : 'Mode Terang aktif');
+    }
+
+    function initDateDisplay() {
+      const options = { weekday: 'long', day: 'numeric', month: 'long' };
+      const todayStr = new Date().toLocaleDateString('id-ID', options);
+      document.getElementById('currentDateText').textContent = todayStr;
+    }
+
+    function loadHabits() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          habits = JSON.parse(stored).map(h => ({
+            ...h,
+            reminder: typeof h.reminder === 'boolean' ? h.reminder : true
+          }));
+        } else {
+          habits = [...DEFAULT_HABITS];
+          saveHabits();
+        }
+      } catch (e) {
+        habits = [...DEFAULT_HABITS];
+      }
+    }
+
+    function saveHabits() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+    }
+
+    // ==========================================
+    // ONE UI COLLAPSIBLE HEADER SCROLL EFFECT
+    // ==========================================
+    function setupScrollHeader() {
+      const stickyHeader = document.getElementById('stickyHeader');
+      const heroHeader = document.getElementById('heroHeader');
+
+      window.addEventListener('scroll', () => {
+        const scrollY = window.scrollY;
+        if (scrollY > 95) {
+          stickyHeader.classList.remove('opacity-0', '-translate-y-2', 'pointer-events-none');
+          stickyHeader.classList.add('opacity-100', 'translate-y-0', 'pointer-events-auto');
+          heroHeader.style.opacity = '0.25';
+          heroHeader.style.transform = 'scale(0.95)';
+        } else {
+          stickyHeader.classList.add('opacity-0', '-translate-y-2', 'pointer-events-none');
+          stickyHeader.classList.remove('opacity-100', 'translate-y-0', 'pointer-events-auto');
+          heroHeader.style.opacity = '1';
+          heroHeader.style.transform = 'scale(1)';
+        }
+      }, { passive: true });
+    }
+
+    // ==========================================
+    // PERHITUNGAN SKOR & RENDER UTAMA
+    // ==========================================
+    function calculateStats() {
+      let score = 0;
+      let positiveCount = 0;
+      let neutralCount = 0;
+      let negativeCount = 0;
+      let completedCount = 0;
+
+      habits.forEach(h => {
+        if (h.type === 'positive') positiveCount++;
+        if (h.type === 'neutral') neutralCount++;
+        if (h.type === 'negative') negativeCount++;
+        if (h.completed) {
+          completedCount++;
+          if (h.type === 'positive') score += 1;
+          if (h.type === 'negative') score -= 1;
+        }
+      });
+
+      return {
+        total: habits.length,
+        score,
+        positiveCount,
+        neutralCount,
+        negativeCount,
+        completedCount
+      };
+    }
+
+    function renderApp() {
+      const stats = calculateStats();
+
+      // Update angka di kartu kategori
+      document.getElementById('count-all').textContent = stats.total;
+      document.getElementById('count-positive').textContent = stats.positiveCount;
+      document.getElementById('count-neutral').textContent = stats.neutralCount;
+      document.getElementById('count-negative').textContent = stats.negativeCount;
+      document.getElementById('count-completed').textContent = stats.completedCount;
+
+      // Format tampilan skor (+2, 0, -1)
+      const formattedScore = stats.score > 0 ? `+${stats.score}` : `${stats.score}`;
+      const scoreEl = document.getElementById('heroScoreValue');
+      const stickyBadge = document.getElementById('stickyScoreBadge');
+
+      scoreEl.textContent = formattedScore;
+      stickyBadge.textContent = `Skor: ${formattedScore}`;
+
+      // Warna skor dinamis
+      scoreEl.className = 'font-bold ';
+      if (stats.score > 0) {
+        scoreEl.classList.add('text-emerald-600', 'dark:text-emerald-400');
+      } else if (stats.score < 0) {
+        scoreEl.classList.add('text-rose-600', 'dark:text-rose-400');
+      } else {
+        scoreEl.classList.add('text-oneui-blue');
+      }
+
+      document.getElementById('heroCompletedText').textContent = `${stats.completedCount} dari ${stats.total} dilakukan`;
+
+      // Urutkan kebiasaan berdasarkan waktu
+      const sortedHabits = [...habits].sort((a, b) => a.time.localeCompare(b.time));
+
+      // Filter berdasarkan kategori yang dipilih
+      const filteredHabits = sortedHabits.filter(h => {
+        if (currentFilter === 'all') return true;
+        if (currentFilter === 'completed') return h.completed;
+        return h.type === currentFilter;
+      });
+
+      const listWrapper = document.getElementById('habitListWrapper');
+      const emptyState = document.getElementById('emptyState');
+
+      if (filteredHabits.length === 0) {
+        listWrapper.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      listWrapper.classList.remove('hidden');
+      emptyState.classList.add('hidden');
+
+      listWrapper.innerHTML = filteredHabits.map(habit => {
+        const badgeConfig = getBadgeConfig(habit.type);
+        return `
+          <div class="group flex items-center justify-between gap-3 p-4 sm:px-5 transition-colors hover:bg-slate-50/90 dark:hover:bg-zinc-800/40 item-enter">
+            
+            <!-- Checkbox Bulat Khas Samsung Reminder -->
+            <button 
+              onclick="toggleHabitComplete('${habit.id}')" 
+              aria-label="Tandai selesai"
+              class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 ${
+                habit.completed 
+                  ? 'bg-oneui-blue text-white animate-check shadow-xs' 
+                  : 'border-2 border-slate-300 dark:border-zinc-600 hover:border-oneui-blue'
+              }"
+            >
+              ${habit.completed ? '<i class="ph-bold ph-check text-xs"></i>' : ''}
+            </button>
+
+            <!-- Detail Waktu & Nama Kebiasaan -->
+            <div onclick="toggleHabitComplete('${habit.id}')" class="flex-1 min-w-0 cursor-pointer select-none">
+              <p class="text-[15px] font-semibold leading-snug transition-all ${
+                habit.completed 
+                  ? 'line-through text-slate-400 dark:text-zinc-500' 
+                  : 'text-slate-800 dark:text-slate-100'
+              }">
+                ${escapeHTML(habit.title)}
+              </p>
+              <div class="flex items-center gap-2 mt-1">
+                <button 
+                  type="button"
+                  onclick="event.stopPropagation(); openEditModal('${habit.id}')"
+                  title="Ubah waktu pengingat"
+                  class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-oneui-blue transition-colors"
+                >
+                  <i class="ph ph-clock"></i> ${habit.time}
+                </button>
+                <span class="text-[11px] font-medium ${badgeConfig.subTextClass}">
+                  • ${badgeConfig.label}
+                </span>
+              </div>
+            </div>
+
+            <!-- Lencana Skor Interaktif (+ / = / -), Toggle Alarm & Tombol Hapus -->
+            <div class="flex items-center gap-1 shrink-0">
+              <button 
+                onclick="toggleHabitReminder('${habit.id}')" 
+                title="${habit.reminder ? 'Pengingat aktif (Ketuk untuk matikan)' : 'Pengingat mati (Ketuk untuk aktifkan)'}"
+                aria-label="Toggle Pengingat"
+                class="w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                  habit.reminder 
+                    ? 'text-oneui-blue bg-oneui-blue/10 hover:bg-oneui-blue/20' 
+                    : 'text-slate-300 dark:text-zinc-600 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                }"
+              >
+                <i class="${habit.reminder ? 'ph-fill ph-bell-ringing' : 'ph ph-bell-slash'} text-base"></i>
+              </button>
+
+              <button 
+                onclick="cycleHabitScore('${habit.id}')" 
+                title="Ketuk untuk ubah penilaian (+ / = / -)"
+                class="w-9 h-9 rounded-full font-bold text-base flex items-center justify-center transition-transform active:scale-90 ${badgeConfig.pillClass}"
+              >
+                ${badgeConfig.symbol}
+              </button>
+
+              <button 
+                onclick="deleteHabit('${habit.id}')" 
+                title="Hapus kebiasaan"
+                aria-label="Hapus kebiasaan"
+                class="w-8 h-8 rounded-full text-slate-300 dark:text-zinc-600 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center transition-colors"
+              >
+                <i class="ph ph-trash text-base"></i>
+              </button>
+            </div>
+
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getBadgeConfig(type) {
+      switch (type) {
+        case 'positive':
+          return {
+            symbol: '+',
+            label: 'Positif (+1)',
+            pillClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25',
+            subTextClass: 'text-emerald-600/80 dark:text-emerald-400/80'
+          };
+        case 'negative':
+          return {
+            symbol: '−',
+            label: 'Negatif (-1)',
+            pillClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25',
+            subTextClass: 'text-rose-600/80 dark:text-rose-400/80'
+          };
+        default:
+          return {
+            symbol: '=',
+            label: 'Netral (0)',
+            pillClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 hover:bg-slate-500/25',
+            subTextClass: 'text-slate-500 dark:text-zinc-400'
+          };
+      }
+    }
+
+    // ==========================================
+    // INTERAKSI PENGGUNA
+    // ==========================================
+    function setFilter(filter) {
+      currentFilter = filter;
+      
+      // Update style kartu aktif
+      document.querySelectorAll('.category-card').forEach(card => {
+        card.classList.remove('bg-oneui-blue/10', 'ring-2', 'ring-oneui-blue');
+        card.classList.add('bg-oneui-lightBg/80', 'dark:bg-oneui-darkSurface/60');
+      });
+
+      const activeCard = document.getElementById(`cat-${filter}`);
+      if (activeCard) {
+        activeCard.classList.remove('bg-oneui-lightBg/80', 'dark:bg-oneui-darkSurface/60');
+        activeCard.classList.add('bg-oneui-blue/10', 'ring-2', 'ring-oneui-blue');
+      }
+
+      const titles = {
+        all: 'Semua Kebiasaan Harian',
+        positive: 'Kebiasaan Positif (+)',
+        neutral: 'Kebiasaan Netral (=)',
+        negative: 'Kebiasaan Negatif (−)',
+        completed: 'Selesai Dilakukan Hari Ini'
+      };
+      document.getElementById('listSectionTitle').textContent = titles[filter] || 'Daftar Kebiasaan';
+
+      renderApp();
+    }
+
+    function selectNewScore(type) {
+      selectedNewType = type;
+
+      const styles = {
+        positive: 'bg-emerald-500 text-white',
+        neutral: 'bg-slate-600 text-white',
+        negative: 'bg-rose-500 text-white'
+      };
+
+      ['positive', 'neutral', 'negative'].forEach(t => {
+        const btn = document.getElementById(`newScore-${t}`);
+        btn.className = 'score-selector-btn flex items-center gap-1 px-3 py-1 rounded-full font-semibold transition-all ';
+        if (t === type) {
+          btn.className += styles[t];
+        } else {
+          btn.className += 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-300';
+        }
+      });
+    }
+
+    function handleAddHabit(e) {
+      e.preventDefault();
+      const titleInput = document.getElementById('habitTitleInput');
+      const timeInput = document.getElementById('habitTimeInput');
+      
+      const title = titleInput.value.trim();
+      const time = timeInput.value || '08:00';
+
+      if (!title) return;
+
+      const newHabit = {
+        id: 'h_' + Date.now(),
+        time,
+        title,
+        type: selectedNewType,
+        completed: false,
+        reminder: newHabitReminderEnabled
+      };
+
+      habits.push(newHabit);
+      saveHabits();
+      
+      titleInput.value = '';
+      if (currentFilter !== 'all' && currentFilter !== selectedNewType) {
+        setFilter('all');
+      } else {
+        renderApp();
+      }
+      
+      showToast(newHabitReminderEnabled ? `Kebiasaan & pengingat ${time} disimpan` : 'Kebiasaan ditambahkan');
+    }
+
+    function toggleNewReminderState() {
+      newHabitReminderEnabled = !newHabitReminderEnabled;
+      const btn = document.getElementById('newReminderToggleBtn');
+      const icon = document.getElementById('newReminderIcon');
+      if (newHabitReminderEnabled) {
+        btn.className = 'w-9 h-9 rounded-full bg-oneui-blue/15 text-oneui-blue flex items-center justify-center shrink-0 transition-colors';
+        icon.className = 'ph-fill ph-bell-ringing text-base';
+        showToast('Pengingat diaktifkan untuk kebiasaan baru');
+      } else {
+        btn.className = 'w-9 h-9 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 flex items-center justify-center shrink-0 transition-colors';
+        icon.className = 'ph ph-bell-slash text-base';
+        showToast('Pengingat dimatikan');
+      }
+    }
+
+    function toggleHabitReminder(id) {
+      const index = habits.findIndex(h => h.id === id);
+      if (index !== -1) {
+        habits[index].reminder = !habits[index].reminder;
+        saveHabits();
+        renderApp();
+        showToast(habits[index].reminder ? `Pengingat pukul ${habits[index].time} aktif` : 'Pengingat dimatikan');
+      }
+    }
+
+    function openEditModal(id) {
+      const habit = habits.find(h => h.id === id);
+      if (!habit) return;
+      document.getElementById('editHabitId').value = habit.id;
+      document.getElementById('editHabitTitle').value = habit.title;
+      document.getElementById('editHabitTime').value = habit.time;
+      editModalReminderState = !!habit.reminder;
+      updateEditModalReminderUI();
+
+      const modal = document.getElementById('editHabitModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function toggleEditModalReminder() {
+      editModalReminderState = !editModalReminderState;
+      updateEditModalReminderUI();
+    }
+
+    function updateEditModalReminderUI() {
+      const btn = document.getElementById('editHabitReminderToggle');
+      const label = document.getElementById('editHabitReminderLabel');
+      const icon = document.getElementById('editHabitReminderIcon');
+      if (editModalReminderState) {
+        btn.className = 'w-full px-4 py-3 rounded-2xl text-sm font-semibold flex items-center justify-between bg-oneui-blue/15 text-oneui-blue transition-colors';
+        label.textContent = 'Aktif';
+        icon.className = 'ph-fill ph-bell-ringing text-lg';
+      } else {
+        btn.className = 'w-full px-4 py-3 rounded-2xl text-sm font-semibold flex items-center justify-between bg-oneui-lightBg dark:bg-oneui-darkSurface text-slate-400 transition-colors';
+        label.textContent = 'Mati';
+        icon.className = 'ph ph-bell-slash text-lg';
+      }
+    }
+
+    function saveHabitEdit(e) {
+      e.preventDefault();
+      const id = document.getElementById('editHabitId').value;
+      const title = document.getElementById('editHabitTitle').value.trim();
+      const time = document.getElementById('editHabitTime').value;
+
+      const index = habits.findIndex(h => h.id === id);
+      if (index !== -1 && title && time) {
+        habits[index].title = title;
+        habits[index].time = time;
+        habits[index].reminder = editModalReminderState;
+        saveHabits();
+        renderApp();
+        closeModal('editHabitModal');
+        showToast('Jadwal kebiasaan diperbarui');
+      }
+    }
+
+    // ==========================================
+    // SISTEM NOTIFIKASI PENGINGAT (SAMSUNG STYLE)
+    // ==========================================
+    function openNotificationModal() {
+      updateNotificationStatusUI();
+      const modal = document.getElementById('notificationModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function updateNotificationStatusUI() {
+      const statusText = document.getElementById('notifPermissionStatusText');
+      const reqBtn = document.getElementById('requestPermBtn');
+      const topDot = document.getElementById('topNotifDot');
+      const stickyDot = document.getElementById('stickyNotifDot');
+
+      if (!('Notification' in window)) {
+        statusText.textContent = 'Browser ini hanya mendukung notifikasi dalam aplikasi.';
+        reqBtn.classList.add('hidden');
+        return;
+      }
+
+      const perm = Notification.permission;
+      if (perm === 'granted') {
+        statusText.textContent = 'Aktif • Notifikasi sistem siap muncul tepat waktu.';
+        reqBtn.textContent = 'Diizinkan';
+        reqBtn.className = 'px-3.5 py-2 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0';
+        topDot.className = 'absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-emerald-500';
+        stickyDot.className = 'absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500';
+      } else if (perm === 'denied') {
+        statusText.textContent = 'Diblokir di pengaturan browser (gunakan banner dalam aplikasi).';
+        reqBtn.textContent = 'Diblokir';
+        reqBtn.className = 'px-3.5 py-2 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0';
+        topDot.className = 'absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-rose-500';
+        stickyDot.className = 'absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500';
+      } else {
+        statusText.textContent = 'Belum diizinkan • Ketuk Izinkan agar muncul di luar tab.';
+        reqBtn.textContent = 'Izinkan';
+        reqBtn.className = 'px-3.5 py-2 rounded-full text-xs font-semibold bg-oneui-blue text-white hover:bg-blue-600 transition-colors shrink-0';
+        topDot.className = 'absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-amber-500';
+        stickyDot.className = 'absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500';
+      }
+    }
+
+    async function requestBrowserNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast('Browser tidak mendukung Notification API');
+        return;
+      }
+      try {
+        const result = await Notification.requestPermission();
+        updateNotificationStatusUI();
+        if (result === 'granted') {
+          showToast('Notifikasi browser diaktifkan!');
+          playSamsungChime();
+        } else {
+          showToast('Izin notifikasi tidak diberikan');
+        }
+      } catch (e) {
+        showToast('Gagal meminta izin notifikasi');
+      }
+    }
+
+    function toggleReminderSound() {
+      reminderSoundEnabled = !reminderSoundEnabled;
+      localStorage.setItem(SOUND_KEY, reminderSoundEnabled ? 'true' : 'false');
+      updateSoundToggleUI();
+      if (reminderSoundEnabled) {
+        playSamsungChime();
+        showToast('Nada dering pengingat aktif');
+      } else {
+        showToast('Nada dering pengingat dimatikan');
+      }
+    }
+
+    function updateSoundToggleUI() {
+      const btn = document.getElementById('soundToggleBtn');
+      if (!btn) return;
+      if (reminderSoundEnabled) {
+        btn.className = 'w-12 h-7 rounded-full bg-oneui-blue p-1 transition-colors flex items-center justify-end';
+      } else {
+        btn.className = 'w-12 h-7 rounded-full bg-slate-300 dark:bg-zinc-700 p-1 transition-colors flex items-center justify-start';
+      }
+    }
+
+    // Sintesis suara chime lembut khas Samsung Reminder (Web Audio API)
+    function playSamsungChime() {
+      if (!reminderSoundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const notes = [587.33, 880.00, 1174.66]; // D5 -> A5 -> D6 lembut
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.11);
+
+          gain.gain.setValueAtTime(0.001, now + i * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.11 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.45);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.11);
+          osc.stop(now + i * 0.11 + 0.48);
+        });
+      } catch (e) {
+        // Abaikan jika browser memblokir autoplay audio sebelum interaksi
+      }
+    }
+
+    function startReminderScheduler() {
+      // Cek setiap 5 detik agar akurat saat menit berganti
+      setInterval(() => {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const currentHHMM = `${hh}:${mm}`;
+        const dateKey = now.toDateString();
+
+        habits.forEach(habit => {
+          const triggerKey = `${dateKey}_${habit.id}_${currentHHMM}`;
+          if (
+            habit.reminder &&
+            !habit.completed &&
+            habit.time === currentHHMM &&
+            !triggeredKeysToday.has(triggerKey)
+          ) {
+            triggeredKeysToday.add(triggerKey);
+            fireReminderNotification(habit);
+          }
+        });
+      }, 5000);
+    }
+
+    function fireReminderNotification(habit) {
+      const badge = getBadgeConfig(habit.type);
+      activeBannerHabitId = habit.id;
+
+      // 1. Tampilkan In-App Samsung One UI Heads-Up Banner
+      const banner = document.getElementById('samsungReminderBanner');
+      document.getElementById('bannerTimeText').textContent = habit.time;
+      document.getElementById('bannerHabitTitle').textContent = habit.title;
+      document.getElementById('bannerHabitTypeLabel').textContent = `Kategori: ${badge.label}`;
+
+      banner.classList.remove('hidden', 'reminder-banner-active');
+      void banner.offsetWidth; // Trigger reflow agar animasi ulang berjalan mulus
+      banner.classList.add('reminder-banner-active');
+
+      // 2. Mainkan suara chime
+      playSamsungChime();
+
+      // 3. Tampilkan Native Browser Notification jika diizinkan
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          const notif = new Notification(`Pengingat Kebiasaan (${habit.time})`, {
+            body: `${habit.title} • ${badge.label}`,
+            tag: `habit-${habit.id}`
+          });
+          notif.onclick = () => {
+            window.focus();
+            notif.close();
+          };
+        } catch (e) {}
+      }
+
+      // Otomatis sembunyikan banner setelah 15 detik jika tidak direspons
+      clearTimeout(bannerAutoHideTimeout);
+      bannerAutoHideTimeout = setTimeout(() => {
+        dismissReminderBanner();
+      }, 15000);
+    }
+
+    function triggerTestReminder() {
+      closeModal('notificationModal');
+      const sampleHabit = habits.find(h => !h.completed) || habits[0] || {
+        id: 'test_habit',
+        time: new Date().toTimeString().slice(0, 5),
+        title: 'Minum segelas air putih',
+        type: 'positive'
+      };
+      fireReminderNotification(sampleHabit);
+    }
+
+    function dismissReminderBanner() {
+      const banner = document.getElementById('samsungReminderBanner');
+      banner.classList.add('hidden');
+      banner.classList.remove('reminder-banner-active');
+    }
+
+    function completeActiveReminder() {
+      if (activeBannerHabitId) {
+        const habit = habits.find(h => h.id === activeBannerHabitId);
+        if (habit && !habit.completed) {
+          toggleHabitComplete(habit.id);
+          showToast('Kebiasaan ditandai selesai!');
+        }
+      }
+      dismissReminderBanner();
+    }
+
+    function snoozeActiveReminder() {
+      if (activeBannerHabitId) {
+        const index = habits.findIndex(h => h.id === activeBannerHabitId);
+        if (index !== -1) {
+          const now = new Date(Date.now() + 5 * 60000);
+          const snoozedTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          habits[index].time = snoozedTime;
+          habits[index].reminder = true;
+          saveHabits();
+          renderApp();
+          showToast(`Ditunda 5 menit ke pukul ${snoozedTime}`);
+        }
+      }
+      dismissReminderBanner();
+    }
+
+    // ==========================================
+    // MODAL & TOAST HELPERS
+    // ==========================================
+    function openResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openInfoModal() {
+      const modal = document.getElementById('infoModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmResetToday() {
+      habits = habits.map(h => ({ ...h, completed: false }));
+      triggeredKeysToday.clear();
+      saveHabits();
+      renderApp();
+      closeModal('resetModal');
+      showToast('Checklist hari ini telah di-reset');
+    }
+
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMessage');
+      toastMsg.textContent = msg;
+      
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, 
+        tag => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          "'": '&#39;',
+          '"': '&quot;'
+        }[tag])
+      );
+    }
+  </script>
+</body>
+</html>
