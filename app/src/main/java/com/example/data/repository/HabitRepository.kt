@@ -3,6 +3,7 @@ package com.example.data.repository
 import com.example.data.local.HabitDao
 import com.example.data.local.HabitEntity
 import com.example.data.model.HabitType
+import com.example.data.model.RepeatFrequency
 import com.example.data.preferences.UserPreferencesRepository
 import kotlinx.coroutines.flow.Flow
 
@@ -31,14 +32,20 @@ class HabitRepository(
         title: String,
         time: String,
         type: HabitType,
-        isReminderEnabled: Boolean
+        isReminderEnabled: Boolean,
+        durationMinutes: Int = 0,
+        timerEndAtMillis: Long? = null,
+        repeatFrequency: RepeatFrequency = RepeatFrequency.DAILY
     ): HabitEntity {
         val entity = HabitEntity(
             time = time,
             title = title,
             type = type,
             isCompleted = false,
-            isReminderEnabled = isReminderEnabled
+            isReminderEnabled = isReminderEnabled,
+            durationMinutes = durationMinutes,
+            timerEndAtMillis = timerEndAtMillis,
+            repeatFrequency = repeatFrequency
         )
         val generatedId = habitDao.insertHabit(entity)
         return entity.copy(id = generatedId)
@@ -56,6 +63,10 @@ class HabitRepository(
         habitDao.updateReminderSchedule(id, time, reminderEnabled)
     }
 
+    suspend fun updateDurationTimer(id: Long, timerEndAtMillis: Long?, reminderEnabled: Boolean) {
+        habitDao.updateDurationTimer(id, timerEndAtMillis, reminderEnabled)
+    }
+
     suspend fun deleteHabit(id: Long) {
         habitDao.deleteHabitById(id)
     }
@@ -71,42 +82,48 @@ class HabitRepository(
                 title = "Bangun tidur & minum segelas air putih",
                 type = HabitType.POSITIVE,
                 isCompleted = true,
-                isReminderEnabled = true
+                isReminderEnabled = true,
+                repeatFrequency = RepeatFrequency.DAILY
             ),
             HabitEntity(
                 time = "06:15",
                 title = "Cek notifikasi media sosial di kasur",
                 type = HabitType.NEGATIVE,
                 isCompleted = true,
-                isReminderEnabled = false
+                isReminderEnabled = false,
+                repeatFrequency = RepeatFrequency.DAILY
             ),
             HabitEntity(
                 time = "06:45",
                 title = "Mandi pagi & berpakaian rapi",
                 type = HabitType.NEUTRAL,
                 isCompleted = true,
-                isReminderEnabled = true
+                isReminderEnabled = true,
+                repeatFrequency = RepeatFrequency.DAILY
             ),
             HabitEntity(
                 time = "07:15",
                 title = "Sarapan bergizi tanpa sambil main HP",
                 type = HabitType.POSITIVE,
                 isCompleted = false,
-                isReminderEnabled = true
+                isReminderEnabled = true,
+                repeatFrequency = RepeatFrequency.DAILY
             ),
             HabitEntity(
                 time = "13:00",
                 title = "Jalan kaki santai 10 menit setelah makan siang",
                 type = HabitType.POSITIVE,
                 isCompleted = false,
-                isReminderEnabled = true
+                isReminderEnabled = true,
+                repeatFrequency = RepeatFrequency.EVERY_2_DAYS
             ),
             HabitEntity(
                 time = "22:30",
                 title = "Begadang menonton video pendek",
                 type = HabitType.NEGATIVE,
                 isCompleted = false,
-                isReminderEnabled = true
+                isReminderEnabled = true,
+                repeatFrequency = RepeatFrequency.DAILY
             )
         )
     }

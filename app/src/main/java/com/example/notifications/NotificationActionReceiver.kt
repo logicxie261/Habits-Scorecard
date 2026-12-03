@@ -29,11 +29,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     HabitNotificationHelper.ACTION_COMPLETE -> {
                         if (habit != null) {
                             dao.setHabitCompleted(habitId, true)
-                            if (habit.isReminderEnabled) {
+                            HabitReminderScheduler.cancelHabitReminder(appContext, habitId)
+                            if (!habit.isDurationTimer && habit.isReminderEnabled) {
                                 HabitReminderScheduler.scheduleHabitReminder(
                                     context = appContext,
                                     habit = habit.copy(isCompleted = true),
-                                    forceTomorrow = true
+                                    forceNextCycle = true
                                 )
                             }
                         }
@@ -46,13 +47,21 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             habitId = habitId
                         )
                         if (habit != null) {
-                            val newTime = SimpleDateFormat("HH:mm", Locale.getDefault())
-                                .format(Date(snoozeAtMillis))
-                            dao.updateReminderSchedule(
-                                id = habitId,
-                                time = newTime,
-                                reminderEnabled = true
-                            )
+                            if (habit.isDurationTimer) {
+                                dao.updateDurationTimer(
+                                    id = habitId,
+                                    timerEndAtMillis = snoozeAtMillis,
+                                    reminderEnabled = true
+                                )
+                            } else {
+                                val newTime = SimpleDateFormat("HH:mm", Locale.getDefault())
+                                    .format(Date(snoozeAtMillis))
+                                dao.updateReminderSchedule(
+                                    id = habitId,
+                                    time = newTime,
+                                    reminderEnabled = true
+                                )
+                            }
                         }
                         HabitNotificationHelper.cancelNotification(appContext, habitId)
                     }

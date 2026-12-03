@@ -4,10 +4,10 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.app.ActivityCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,46 +27,53 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
-import com.example.data.model.HabitFilter
-import com.example.ui.components.CategorySummaryGrid
+import com.example.data.local.HabitEntity
+import com.example.notifications.HabitNotificationHelper
+import com.example.ui.components.CustomDurationDialog
 import com.example.ui.components.EditHabitSheet
+import com.example.ui.components.HabitEmptyStateCard
 import com.example.ui.components.HabitListCard
 import com.example.ui.components.HabitListSectionHeader
-import com.example.ui.components.HeroScoreHeader
+import com.example.ui.components.HorizontalCategoryStrip
 import com.example.ui.components.InfoGuideSheet
 import com.example.ui.components.NotificationCenterSheet
+import com.example.ui.components.OneUiNavigationDrawerContent
 import com.example.ui.components.OneUiTimePickerDialog
 import com.example.ui.components.PillToastOverlay
 import com.example.ui.components.QuickAddBottomBar
+import com.example.ui.components.ReminderTopBar
 import com.example.ui.components.ResetTodaySheet
 import com.example.ui.components.SamsungHeadsUpBanner
-import com.example.ui.components.StickyCompactHeader
-import com.example.ui.components.TopUtilityBar
+import com.example.ui.components.SortControlRow
 import com.example.ui.viewmodel.ActiveSheet
 import com.example.ui.viewmodel.HabitScorecardUiState
 import com.example.ui.viewmodel.HabitScorecardViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun HabitScorecardScreen(
@@ -78,17 +85,17 @@ fun HabitScorecardScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val listState = rememberLazyListState()
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val coroutineScope = rememberCoroutineScope()
+
     var showQuickTimePicker by remember { mutableStateOf(false) }
-
+    var showQuickCustomDuration by remember { mutableStateOf(false) }
     var hasPromptedNotifPermission by remember { mutableStateOf(false) }
-    var formattedDate by remember { mutableStateOf(formatTodayIndonesian()) }
 
-    // Refresh permission state and date label when returning from system settings or after midnight
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshPermissions()
-                formattedDate = formatTodayIndonesian()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -113,6 +120,45 @@ fun HabitScorecardScreen(
         viewModel.onNotificationPermissionResult(granted)
     }
 
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            val pickedUri = data?.let {
+                IntentCompat.getParcelableExtra(
+                    it,
+                    RingtoneManager.EXTRA_RINGTONE_PICKED_URI,
+                    Uri::class.java
+                )
+            }
+            if (pickedUri == null) {
+                viewModel.selectNotificationSound(
+                    uriString = "silent",
+                    title = context.getString(R.string.sound_preset_silent)
+                )
+            } else {
+                val resolvedTitle = HabitNotificationHelper.resolveSoundTitle(context, pickedUri)
+                viewModel.selectNotificationSound(
+                    uriString = pickedUri.toString(),
+                    title = resolvedTitle
+                )
+            }
+        }
+    }
+
+    val launchRingtonePicker: () -> Unit = {
+        val existingUri = HabitNotificationHelper.resolveSoundUri(uiState.notificationSoundUri)
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, context.getString(R.string.notif_pick_sound_title))
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+        }
+        runCatching { ringtonePickerLauncher.launch(intent) }
+    }
+
     val requestNotificationAccess: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (uiState.hasNotificationPermission) {
@@ -135,224 +181,255 @@ fun HabitScorecardScreen(
         }
     }
 
-    // Back handling for open sheets, picker, or active heads-up banner
     BackHandler(
-        enabled = uiState.activeSheet != ActiveSheet.None ||
+        enabled = drawerState.isOpen ||
+            uiState.isSearchActive ||
+            uiState.activeSheet != ActiveSheet.None ||
             showQuickTimePicker ||
+            showQuickCustomDuration ||
             uiState.activeHeadsUpHabit != null
     ) {
         when {
+            drawerState.isOpen -> coroutineScope.launch { drawerState.close() }
+            showQuickCustomDuration -> showQuickCustomDuration = false
             showQuickTimePicker -> showQuickTimePicker = false
             uiState.activeSheet != ActiveSheet.None -> viewModel.closeSheet()
+            uiState.isSearchActive -> viewModel.toggleSearchActive(false)
             uiState.activeHeadsUpHabit != null -> viewModel.dismissHeadsUp()
         }
     }
 
-    val isScrolledPastHero by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 180
-        }
-    }
-    val heroCollapseFraction by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 180f).coerceIn(0f, 1f)
-        }
-    }
-    val formattedScore = if (uiState.dailyScore > 0) "+${uiState.dailyScore}" else uiState.dailyScore.toString()
-    val sectionTitle = when (uiState.currentFilter) {
-        HabitFilter.ALL -> stringResource(R.string.section_all_habits)
-        HabitFilter.POSITIVE -> stringResource(R.string.section_positive_habits)
-        HabitFilter.NEUTRAL -> stringResource(R.string.section_neutral_habits)
-        HabitFilter.NEGATIVE -> stringResource(R.string.section_negative_habits)
-        HabitFilter.COMPLETED -> stringResource(R.string.section_completed_habits)
-    }
+    val pastHeader = stringResource(R.string.section_past_and_active)
+    val todayHeader = stringResource(R.string.section_today)
+    val completedHeader = stringResource(R.string.section_completed)
 
-    Surface(
-        color = MaterialTheme.colorScheme.background,
-        modifier = modifier.fillMaxSize()
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            OneUiNavigationDrawerContent(
+                selectedFilter = uiState.currentFilter,
+                dailyScore = uiState.dailyScore,
+                completedCount = uiState.completedCount,
+                totalCount = uiState.totalCount,
+                positiveCount = uiState.positiveCount,
+                neutralCount = uiState.neutralCount,
+                negativeCount = uiState.negativeCount,
+                isDarkTheme = isDarkTheme,
+                notificationSoundTitle = uiState.notificationSoundTitle,
+                onSelectFilter = { filter ->
+                    viewModel.setFilter(filter)
+                    coroutineScope.launch { drawerState.close() }
+                },
+                onOpenNotifications = {
+                    coroutineScope.launch { drawerState.close() }
+                    viewModel.openSheet(ActiveSheet.NotificationCenter)
+                },
+                onOpenReset = {
+                    coroutineScope.launch { drawerState.close() }
+                    viewModel.openSheet(ActiveSheet.ResetConfirm)
+                },
+                onToggleTheme = {
+                    coroutineScope.launch { drawerState.close() }
+                    viewModel.toggleDarkMode(isDarkTheme)
+                },
+                onOpenInfo = {
+                    coroutineScope.launch { drawerState.close() }
+                    viewModel.openSheet(ActiveSheet.InfoGuide)
+                }
+            )
+        }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isExpandedLayout = maxWidth >= 840.dp
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = modifier.fillMaxSize()
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isExpandedLayout = maxWidth >= 840.dp
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (isExpandedLayout) {
-                    // Adaptive two-pane layout for tablets/foldables
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp)
-                    ) {
-                        Column(
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (isExpandedLayout) {
+                        Row(
                             modifier = Modifier
-                                .weight(0.44f)
-                                .padding(bottom = 120.dp)
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.safeDrawing)
+                                .padding(horizontal = 24.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp)
                         ) {
-                            TopUtilityBar(
-                                dateLabel = formattedDate,
-                                isDarkTheme = isDarkTheme,
-                                hasNotificationPermission = uiState.hasNotificationPermission,
-                                onOpenNotifications = { viewModel.openSheet(ActiveSheet.NotificationCenter) },
-                                onOpenInfo = { viewModel.openSheet(ActiveSheet.InfoGuide) },
-                                onOpenReset = { viewModel.openSheet(ActiveSheet.ResetConfirm) },
-                                onToggleTheme = { viewModel.toggleDarkMode(isDarkTheme) }
-                            )
-                            HeroScoreHeader(
-                                dailyScore = uiState.dailyScore,
-                                completedCount = uiState.completedCount,
-                                totalCount = uiState.totalCount,
-                                collapseFraction = 0f
-                            )
-                            CategorySummaryGrid(
-                                selectedFilter = uiState.currentFilter,
-                                totalCount = uiState.totalCount,
-                                positiveCount = uiState.positiveCount,
-                                neutralCount = uiState.neutralCount,
-                                negativeCount = uiState.negativeCount,
-                                completedCount = uiState.completedCount,
-                                onSelectFilter = viewModel::setFilter
-                            )
-                        }
-
-                        LazyColumn(
-                            state = listState,
-                            contentPadding = PaddingValues(top = 12.dp, bottom = 156.dp),
-                            modifier = Modifier.weight(0.56f)
-                        ) {
-                            item {
-                                HabitListSectionHeader(title = sectionTitle)
-                            }
-                            item {
-                                HabitListCard(
-                                    habits = uiState.filteredHabits,
-                                    onToggleComplete = viewModel::toggleHabitComplete,
-                                    onEditHabit = { viewModel.openSheet(ActiveSheet.EditHabit(it)) },
-                                    onToggleReminder = viewModel::toggleHabitReminder,
-                                    onCycleScore = viewModel::cycleHabitScore,
-                                    onDeleteHabit = viewModel::deleteHabit
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    // Mobile One UI centered layout
-                    LazyColumn(
-                        state = listState,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 8.dp,
-                            bottom = 164.dp
-                        ),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                    ) {
-                        item {
-                            Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-                                TopUtilityBar(
-                                    dateLabel = formattedDate,
+                            Column(
+                                modifier = Modifier
+                                    .weight(0.42f)
+                                    .padding(bottom = 140.dp)
+                            ) {
+                                ReminderTopBar(
+                                    activeFilter = uiState.currentFilter,
+                                    dailyScore = uiState.dailyScore,
+                                    isSearchActive = uiState.isSearchActive,
+                                    searchQuery = uiState.searchQuery,
                                     isDarkTheme = isDarkTheme,
                                     hasNotificationPermission = uiState.hasNotificationPermission,
+                                    onOpenMenu = { coroutineScope.launch { drawerState.open() } },
+                                    onToggleSearch = viewModel::toggleSearchActive,
+                                    onSearchQueryChange = viewModel::updateSearchQuery,
                                     onOpenNotifications = { viewModel.openSheet(ActiveSheet.NotificationCenter) },
                                     onOpenInfo = { viewModel.openSheet(ActiveSheet.InfoGuide) },
                                     onOpenReset = { viewModel.openSheet(ActiveSheet.ResetConfirm) },
                                     onToggleTheme = { viewModel.toggleDarkMode(isDarkTheme) }
                                 )
-                            }
-                        }
-
-                        item {
-                            Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-                                HeroScoreHeader(
-                                    dailyScore = uiState.dailyScore,
-                                    completedCount = uiState.completedCount,
-                                    totalCount = uiState.totalCount,
-                                    collapseFraction = heroCollapseFraction
-                                )
-                            }
-                        }
-
-                        item {
-                            Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-                                CategorySummaryGrid(
+                                Spacer(modifier = Modifier.height(8.dp))
+                                HorizontalCategoryStrip(
                                     selectedFilter = uiState.currentFilter,
+                                    activeReminderCount = uiState.activeReminderCount,
                                     totalCount = uiState.totalCount,
                                     positiveCount = uiState.positiveCount,
                                     neutralCount = uiState.neutralCount,
                                     negativeCount = uiState.negativeCount,
                                     completedCount = uiState.completedCount,
-                                    onSelectFilter = viewModel::setFilter
+                                    onSelectFilter = viewModel::setFilter,
+                                    onOpenNotifications = { viewModel.openSheet(ActiveSheet.NotificationCenter) }
                                 )
                             }
-                        }
 
-                        item {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-                                HabitListSectionHeader(title = sectionTitle)
-                            }
-                        }
-
-                        item {
-                            Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-                                HabitListCard(
-                                    habits = uiState.filteredHabits,
+                            LazyColumn(
+                                state = listState,
+                                contentPadding = PaddingValues(top = 6.dp, bottom = 184.dp),
+                                modifier = Modifier.weight(0.58f)
+                            ) {
+                                item {
+                                    SortControlRow(
+                                        sortMode = uiState.sortMode,
+                                        sortAscending = uiState.sortAscending,
+                                        onCycleSortMode = viewModel::cycleSortMode,
+                                        onToggleDirection = viewModel::toggleSortDirection
+                                    )
+                                }
+                                groupedHabitSections(
+                                    uiState = uiState,
+                                    pastHeader = pastHeader,
+                                    todayHeader = todayHeader,
+                                    completedHeader = completedHeader,
+                                    maxWidthConstrain = false,
                                     onToggleComplete = viewModel::toggleHabitComplete,
                                     onEditHabit = { viewModel.openSheet(ActiveSheet.EditHabit(it)) },
                                     onToggleReminder = viewModel::toggleHabitReminder,
                                     onCycleScore = viewModel::cycleHabitScore,
-                                    onDeleteHabit = viewModel::deleteHabit
+                                    onRestartTimer = viewModel::restartDurationTimer
                                 )
                             }
                         }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 6.dp,
+                                bottom = 184.dp
+                            ),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.safeDrawing)
+                        ) {
+                            item {
+                                Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                                    ReminderTopBar(
+                                        activeFilter = uiState.currentFilter,
+                                        dailyScore = uiState.dailyScore,
+                                        isSearchActive = uiState.isSearchActive,
+                                        searchQuery = uiState.searchQuery,
+                                        isDarkTheme = isDarkTheme,
+                                        hasNotificationPermission = uiState.hasNotificationPermission,
+                                        onOpenMenu = { coroutineScope.launch { drawerState.open() } },
+                                        onToggleSearch = viewModel::toggleSearchActive,
+                                        onSearchQueryChange = viewModel::updateSearchQuery,
+                                        onOpenNotifications = { viewModel.openSheet(ActiveSheet.NotificationCenter) },
+                                        onOpenInfo = { viewModel.openSheet(ActiveSheet.InfoGuide) },
+                                        onOpenReset = { viewModel.openSheet(ActiveSheet.ResetConfirm) },
+                                        onToggleTheme = { viewModel.toggleDarkMode(isDarkTheme) }
+                                    )
+                                }
+                            }
+
+                            item {
+                                Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                                    HorizontalCategoryStrip(
+                                        selectedFilter = uiState.currentFilter,
+                                        activeReminderCount = uiState.activeReminderCount,
+                                        totalCount = uiState.totalCount,
+                                        positiveCount = uiState.positiveCount,
+                                        neutralCount = uiState.neutralCount,
+                                        negativeCount = uiState.negativeCount,
+                                        completedCount = uiState.completedCount,
+                                        onSelectFilter = viewModel::setFilter,
+                                        onOpenNotifications = { viewModel.openSheet(ActiveSheet.NotificationCenter) }
+                                    )
+                                }
+                            }
+
+                            item {
+                                Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                                    SortControlRow(
+                                        sortMode = uiState.sortMode,
+                                        sortAscending = uiState.sortAscending,
+                                        onCycleSortMode = viewModel::cycleSortMode,
+                                        onToggleDirection = viewModel::toggleSortDirection
+                                    )
+                                }
+                            }
+
+                            groupedHabitSections(
+                                uiState = uiState,
+                                pastHeader = pastHeader,
+                                todayHeader = todayHeader,
+                                completedHeader = completedHeader,
+                                maxWidthConstrain = true,
+                                onToggleComplete = viewModel::toggleHabitComplete,
+                                onEditHabit = { viewModel.openSheet(ActiveSheet.EditHabit(it)) },
+                                onToggleReminder = viewModel::toggleHabitReminder,
+                                onCycleScore = viewModel::cycleHabitScore,
+                                onRestartTimer = viewModel::restartDurationTimer
+                            )
+                        }
                     }
 
-                    StickyCompactHeader(
-                        visible = isScrolledPastHero,
-                        formattedScore = formattedScore,
-                        isDarkTheme = isDarkTheme,
-                        hasNotificationPermission = uiState.hasNotificationPermission,
-                        onOpenNotifications = { viewModel.openSheet(ActiveSheet.NotificationCenter) },
-                        onOpenReset = { viewModel.openSheet(ActiveSheet.ResetConfirm) },
-                        onToggleTheme = { viewModel.toggleDarkMode(isDarkTheme) },
+                    // Bottom Samsung Reminder Quick-Add Pill + Circular '+' FAB
+                    QuickAddBottomBar(
+                        title = uiState.quickAddTitle,
+                        time = uiState.quickAddTime,
+                        hasCustomTime = uiState.quickAddHasCustomTime,
+                        selectedType = uiState.quickAddType,
+                        reminderEnabled = uiState.quickAddReminderEnabled,
+                        selectedDurationMinutes = uiState.quickAddDurationMinutes,
+                        selectedRepeat = uiState.quickAddRepeat,
+                        nowMillis = uiState.nowMillis,
+                        onTitleChange = viewModel::updateQuickAddTitle,
+                        onTimeClick = { showQuickTimePicker = true },
+                        onToggleReminder = viewModel::toggleQuickAddReminder,
+                        onSelectType = viewModel::selectQuickAddType,
+                        onSelectDuration = viewModel::selectQuickAddDuration,
+                        onSelectRepeat = viewModel::selectQuickAddRepeat,
+                        onOpenCustomDuration = { showQuickCustomDuration = true },
+                        onSubmit = viewModel::addQuickHabit,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = 632.dp)
+                    )
+
+                    // Top In-App Samsung Heads-Up Reminder Banner
+                    SamsungHeadsUpBanner(
+                        habit = uiState.activeHeadsUpHabit,
+                        onDismiss = viewModel::dismissHeadsUp,
+                        onSnooze = viewModel::snoozeActiveHeadsUp,
+                        onComplete = viewModel::completeActiveHeadsUp,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
+
+                    // Top Pill Toast Feedback
+                    PillToastOverlay(
+                        toast = uiState.toastBanner,
                         modifier = Modifier.align(Alignment.TopCenter)
                     )
                 }
-
-                // Bottom Thumb-Friendly Quick-Add Bar
-                QuickAddBottomBar(
-                    title = uiState.quickAddTitle,
-                    time = uiState.quickAddTime,
-                    selectedType = uiState.quickAddType,
-                    reminderEnabled = uiState.quickAddReminderEnabled,
-                    onTitleChange = viewModel::updateQuickAddTitle,
-                    onTimeClick = { showQuickTimePicker = true },
-                    onToggleReminder = viewModel::toggleQuickAddReminder,
-                    onSelectType = viewModel::selectQuickAddType,
-                    onSubmit = viewModel::addQuickHabit,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = 632.dp)
-                )
-
-                // Top In-App Samsung Heads-Up Reminder Banner
-                SamsungHeadsUpBanner(
-                    habit = uiState.activeHeadsUpHabit,
-                    onDismiss = viewModel::dismissHeadsUp,
-                    onSnooze = viewModel::snoozeActiveHeadsUp,
-                    onComplete = viewModel::completeActiveHeadsUp,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
-
-                // Top Pill Toast Feedback
-                PillToastOverlay(
-                    toast = uiState.toastBanner,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
             }
         }
     }
@@ -364,6 +441,17 @@ fun HabitScorecardScreen(
             onConfirm = { picked ->
                 viewModel.updateQuickAddTime(picked)
                 showQuickTimePicker = false
+            }
+        )
+    }
+
+    if (showQuickCustomDuration) {
+        CustomDurationDialog(
+            initialMinutes = if (uiState.quickAddDurationMinutes > 0) uiState.quickAddDurationMinutes else 20,
+            onDismiss = { showQuickCustomDuration = false },
+            onConfirm = { minutes ->
+                viewModel.selectQuickAddDuration(minutes)
+                showQuickCustomDuration = false
             }
         )
     }
@@ -383,8 +471,12 @@ fun HabitScorecardScreen(
             NotificationCenterSheet(
                 hasNotificationPermission = uiState.hasNotificationPermission,
                 isSoundEnabled = uiState.isReminderSoundEnabled,
+                notificationSoundUri = uiState.notificationSoundUri,
+                notificationSoundTitle = uiState.notificationSoundTitle,
                 onRequestPermission = requestNotificationAccess,
                 onToggleSound = viewModel::toggleReminderSound,
+                onSelectPresetSound = viewModel::selectNotificationSound,
+                onPickSystemSound = launchRingtonePicker,
                 onTriggerTestReminder = viewModel::triggerTestReminder,
                 onDismiss = viewModel::closeSheet
             )
@@ -393,17 +485,124 @@ fun HabitScorecardScreen(
             EditHabitSheet(
                 habit = sheet.habit,
                 onDismiss = viewModel::closeSheet,
-                onSave = { title, time, reminderEnabled ->
-                    viewModel.saveHabitEdit(sheet.habit, title, time, reminderEnabled)
+                onDelete = { viewModel.deleteHabit(sheet.habit) },
+                onSave = { title, type, time, reminderEnabled, durationMinutes, repeatFrequency ->
+                    viewModel.saveHabitEdit(
+                        habit = sheet.habit,
+                        newTitle = title,
+                        newType = type,
+                        newTime = time,
+                        reminderEnabled = reminderEnabled,
+                        durationMinutes = durationMinutes,
+                        repeatFrequency = repeatFrequency
+                    )
                 }
             )
         }
     }
 }
 
-private fun formatTodayIndonesian(): String {
-    val localeId = Locale.forLanguageTag("id-ID")
-    return SimpleDateFormat("EEEE, d MMMM", localeId).format(Date())
+private fun LazyListScope.groupedHabitSections(
+    uiState: HabitScorecardUiState,
+    pastHeader: String,
+    todayHeader: String,
+    completedHeader: String,
+    maxWidthConstrain: Boolean,
+    onToggleComplete: (HabitEntity) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit,
+    onToggleReminder: (HabitEntity) -> Unit,
+    onCycleScore: (HabitEntity) -> Unit,
+    onRestartTimer: (HabitEntity) -> Unit
+) {
+    if (uiState.filteredHabits.isEmpty()) {
+        item(key = "empty_state") {
+            SectionWrapper(maxWidthConstrain = maxWidthConstrain) {
+                HabitEmptyStateCard(isSearchResult = uiState.searchQuery.isNotBlank())
+            }
+        }
+        return
+    }
+
+    if (uiState.pastOrActiveHabits.isNotEmpty()) {
+        item(key = "header_past") {
+            SectionWrapper(maxWidthConstrain = maxWidthConstrain) {
+                HabitListSectionHeader(title = pastHeader)
+            }
+        }
+        item(key = "card_past") {
+            SectionWrapper(maxWidthConstrain = maxWidthConstrain) {
+                HabitListCard(
+                    habits = uiState.pastOrActiveHabits,
+                    nowMillis = uiState.nowMillis,
+                    onToggleComplete = onToggleComplete,
+                    onEditHabit = onEditHabit,
+                    onToggleReminder = onToggleReminder,
+                    onCycleScore = onCycleScore,
+                    onRestartTimer = onRestartTimer
+                )
+            }
+        }
+    }
+
+    if (uiState.todayHabits.isNotEmpty()) {
+        item(key = "header_today") {
+            SectionWrapper(maxWidthConstrain = maxWidthConstrain) {
+                Spacer(modifier = Modifier.height(10.dp))
+                HabitListSectionHeader(title = todayHeader)
+            }
+        }
+        item(key = "card_today") {
+            SectionWrapper(maxWidthConstrain = maxWidthConstrain) {
+                HabitListCard(
+                    habits = uiState.todayHabits,
+                    nowMillis = uiState.nowMillis,
+                    onToggleComplete = onToggleComplete,
+                    onEditHabit = onEditHabit,
+                    onToggleReminder = onToggleReminder,
+                    onCycleScore = onCycleScore,
+                    onRestartTimer = onRestartTimer
+                )
+            }
+        }
+    }
+
+    if (uiState.completedGroupHabits.isNotEmpty()) {
+        item(key = "header_completed") {
+            SectionWrapper(maxWidthConstrain = maxWidthConstrain) {
+                Spacer(modifier = Modifier.height(10.dp))
+                HabitListSectionHeader(title = completedHeader)
+            }
+        }
+        item(key = "card_completed") {
+            SectionWrapper(maxWidthConstrain = maxWidthConstrain) {
+                HabitListCard(
+                    habits = uiState.completedGroupHabits,
+                    nowMillis = uiState.nowMillis,
+                    onToggleComplete = onToggleComplete,
+                    onEditHabit = onEditHabit,
+                    onToggleReminder = onToggleReminder,
+                    onCycleScore = onCycleScore,
+                    onRestartTimer = onRestartTimer
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionWrapper(
+    maxWidthConstrain: Boolean,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = if (maxWidthConstrain) {
+            Modifier.widthIn(max = 600.dp).fillMaxWidth()
+        } else {
+            Modifier.fillMaxWidth()
+        }
+    ) {
+        content()
+    }
 }
 
 private fun openAppNotificationSettings(context: Context) {

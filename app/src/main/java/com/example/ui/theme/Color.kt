@@ -2,23 +2,26 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Samsung One UI Brand & Neutral Surfaces
+// Samsung One UI / Reminder Brand & Surfaces
 val OneUiBlue = Color(0xFF0381FE)
-val OneUiBlueDark = Color(0xFF006EE6)
+val OneUiLogoBlue = Color(0xFF5B9DF0)
+val OneUiReminderIndigo = Color(0xFF635BFF)
+val OneUiReminderTimeOrange = Color(0xFFD97706)
+val OneUiReminderTimeOrangeDark = Color(0xFFF59E0B)
 
-val OneUiLightBg = Color(0xFFF6F6F8)
+val OneUiLightBg = Color(0xFFF3F3F6)
 val OneUiLightCard = Color(0xFFFFFFFF)
-val OneUiLightSurface = Color(0xFFEFEFF4)
-val OneUiLightDivider = Color(0xFFF1F5F9)
-val OneUiLightTextPrimary = Color(0xFF0F172A)
-val OneUiLightTextSecondary = Color(0xFF64748B)
-val OneUiLightTextMuted = Color(0xFF94A3B8)
+val OneUiLightSurface = Color(0xFFEAEAEF)
+val OneUiLightDivider = Color(0xFFECECF1)
+val OneUiLightTextPrimary = Color(0xFF111827)
+val OneUiLightTextSecondary = Color(0xFF6B7280)
+val OneUiLightTextMuted = Color(0xFF9CA3AF)
 
 val OneUiDarkBg = Color(0xFF000000)
 val OneUiDarkCard = Color(0xFF1C1C1E)
 val OneUiDarkSurface = Color(0xFF2C2C2E)
 val OneUiDarkDivider = Color(0xFF27272A)
-val OneUiDarkTextPrimary = Color(0xFFF1F5F9)
+val OneUiDarkTextPrimary = Color(0xFFF4F4F5)
 val OneUiDarkTextSecondary = Color(0xFFA1A1AA)
 val OneUiDarkTextMuted = Color(0xFF71717A)
 

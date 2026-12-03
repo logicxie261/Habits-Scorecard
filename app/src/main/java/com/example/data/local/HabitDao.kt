@@ -33,12 +33,15 @@ interface HabitDao {
     @Query("DELETE FROM habits WHERE id = :id")
     suspend fun deleteHabitById(id: Long)
 
-    @Query("UPDATE habits SET isCompleted = 0")
+    @Query("UPDATE habits SET isCompleted = 0, timerEndAtMillis = NULL")
     suspend fun resetAllCompleted()
 
-    @Query("UPDATE habits SET isCompleted = :completed WHERE id = :id")
+    @Query("UPDATE habits SET isCompleted = :completed, timerEndAtMillis = CASE WHEN :completed = 1 THEN NULL ELSE timerEndAtMillis END WHERE id = :id")
     suspend fun setHabitCompleted(id: Long, completed: Boolean)
 
     @Query("UPDATE habits SET time = :time, isReminderEnabled = :reminderEnabled WHERE id = :id")
     suspend fun updateReminderSchedule(id: Long, time: String, reminderEnabled: Boolean)
+
+    @Query("UPDATE habits SET timerEndAtMillis = :timerEndAtMillis, isReminderEnabled = :reminderEnabled, isCompleted = 0 WHERE id = :id")
+    suspend fun updateDurationTimer(id: Long, timerEndAtMillis: Long?, reminderEnabled: Boolean)
 }

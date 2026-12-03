@@ -24,19 +24,21 @@ class HabitReminderReceiver : BroadcastReceiver() {
 
                 if (habit.isReminderEnabled) {
                     if (!habit.isCompleted) {
-                        val soundEnabled = prefsRepo.isReminderSoundEnabled()
+                        val (soundEnabled, soundUri) = prefsRepo.getSoundSettings()
                         HabitNotificationHelper.showHabitNotification(
                             context = appContext,
                             habit = habit,
-                            soundEnabled = soundEnabled
+                            soundEnabled = soundEnabled,
+                            soundUriString = soundUri
                         )
                     }
-                    // Schedule next daily occurrence for tomorrow
-                    HabitReminderScheduler.scheduleHabitReminder(
-                        context = appContext,
-                        habit = habit,
-                        forceTomorrow = true
-                    )
+                    if (!habit.isDurationTimer) {
+                        HabitReminderScheduler.scheduleHabitReminder(
+                            context = appContext,
+                            habit = habit,
+                            forceNextCycle = true
+                        )
+                    }
                 }
             } finally {
                 pendingResult.finish()

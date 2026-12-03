@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.example.data.local.HabitEntity
+import com.example.data.model.RepeatFrequency
 import java.util.Calendar
 
 object HabitReminderScheduler {
@@ -13,16 +14,37 @@ object HabitReminderScheduler {
     fun scheduleHabitReminder(
         context: Context,
         habit: HabitEntity,
-        forceTomorrow: Boolean = false
+        forceNextCycle: Boolean = false
     ) {
         if (!habit.isReminderEnabled || habit.id <= 0L) {
             cancelHabitReminder(context, habit.id)
             return
         }
 
+        if (habit.isDurationTimer) {
+            val endAt = habit.timerEndAtMillis
+            if (habit.isCompleted || endAt == null) {
+                cancelHabitReminder(context, habit.id)
+                return
+            }
+            scheduleAtMillis(
+                context = context,
+                habitId = habit.id,
+                triggerAtMillis = endAt,
+                isSnooze = false
+            )
+            return
+        }
+
+        if (forceNextCycle && habit.repeatFrequency == RepeatFrequency.ONCE) {
+            cancelHabitReminder(context, habit.id)
+            return
+        }
+
         val triggerAtMillis = computeNextTriggerMillis(
             timeHHmm = habit.time,
-            forceTomorrow = forceTomorrow || habit.isCompleted
+            forceNextCycle = forceNextCycle || habit.isCompleted,
+            repeatFrequency = habit.repeatFrequency
         ) ?: return
 
         scheduleAtMillis(
@@ -47,9 +69,11 @@ object HabitReminderScheduler {
     fun cancelHabitReminder(context: Context, habitId: Long) {
         if (habitId <= 0L) return
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        val pendingIntent = buildAlarmPendingIntent(context, habitId, isSnooze = false)
-        alarmManager.cancel(pendingIntent)
-        pendingIntent.cancel()
+        listOf(false, true).forEach { isSnooze ->
+            val pendingIntent = buildAlarmPendingIntent(context, habitId, isSnooze = isSnooze)
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+        }
     }
 
     fun rescheduleAll(context: Context, habits: List<HabitEntity>) {
@@ -68,6 +92,14 @@ object HabitReminderScheduler {
         return alarmManager.canScheduleExactAlarms()
     }
 
+    fun computeTimerEndMillis(
+        durationMinutes: Int,
+        startMillis: Long = System.currentTimeMillis()
+    ): Long? {
+        if (durationMinutes <= 0) return null
+        return startMillis + durationMinutes * 60_000L
+    }
+
     private fun scheduleAtMillis(
         context: Context,
         habitId: Long,
@@ -76,25 +108,26 @@ object HabitReminderScheduler {
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pendingIntent = buildAlarmPendingIntent(context, habitId, isSnooze)
+        val safeTrigger = triggerAtMillis.coerceAtLeast(System.currentTimeMillis() + 500L)
 
         if (canScheduleExactAlarms(context)) {
             runCatching {
                 alarmManager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
-                    triggerAtMillis,
+                    safeTrigger,
                     pendingIntent
                 )
             }.onFailure {
                 alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
-                    triggerAtMillis,
+                    safeTrigger,
                     pendingIntent
                 )
             }
         } else {
             alarmManager.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
+                safeTrigger,
                 pendingIntent
             )
         }
@@ -120,7 +153,8 @@ object HabitReminderScheduler {
 
     internal fun computeNextTriggerMillis(
         timeHHmm: String,
-        forceTomorrow: Boolean,
+        forceNextCycle: Boolean,
+        repeatFrequency: RepeatFrequency = RepeatFrequency.DAILY,
         nowMillis: Long = System.currentTimeMillis()
     ): Long? {
         val parts = timeHHmm.split(":")
@@ -136,8 +170,17 @@ object HabitReminderScheduler {
             set(Calendar.MILLISECOND, 0)
         }
 
-        if (forceTomorrow || cal.timeInMillis <= nowMillis) {
-            cal.add(Calendar.DAY_OF_YEAR, 1)
+        if (forceNextCycle || cal.timeInMillis <= nowMillis) {
+            val daysToAdd = if (forceNextCycle && repeatFrequency == RepeatFrequency.EVERY_2_DAYS) 2 else 1
+            cal.add(Calendar.DAY_OF_YEAR, daysToAdd)
+        }
+
+        if (repeatFrequency == RepeatFrequency.WEEKDAYS) {
+            while (cal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY ||
+                cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+            ) {
+                cal.add(Calendar.DAY_OF_YEAR, 1)
+            }
         }
         return cal.timeInMillis
     }
